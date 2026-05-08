@@ -172,7 +172,7 @@ describe('Search Integration Tests', () => {
     expect(results[0].threadId).toBe('parent1');
     
     // Verifying integration by fetching thread via the service
-    const thread = messageService.buildThread(results[0].threadId);
+    const thread = messageService.buildThread(results[0].threadId!);
     expect(thread).toBeDefined();
     expect(thread?.message.id).toBe('parent1');
   });
