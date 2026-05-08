@@ -1,0 +1,385 @@
+SOFTWARE 
+Quality Engineering 
+Project Idea Proposal
+ 
+1. 
+Semester
+ Project Overview
+This document outlines the guidelines and requirements for the Software Testing semester project. Students are expected to select a real-world project from one of the three approved categories — Mobile Application Development, Web Development, or Machine Learning Systems — and apply a comprehensive testing strategy using industry-standard tools and methodologies.
+The project is designed to give students hands-on experience in planning, designing, executing, and documenting test cases across multiple testing levels: Unit Testing, Integration Testing, and System-Level Testing. Students will also be required to incorporate at least 
+four
+ advanced testing tools relevant to their chosen project domain.
+1.1  Learning
+ Objectives
+Understand the Software Testing Life Cycle (STLC) and apply it to real projects
+Design and execute test cases for Unit, Integration, and System-level testing
+Use advanced testing tools (e.g., Selenium, Appium, Jest, 
+PyTest
+, Postman, JMeter)
+Produce industry-standard test documentation and reports
+Analyze software quality metrics and defect reports
+Collaborate in teams to simulate real-world software QA environments
+1.2  Project
+ Categories
+Students must choose ONE of the following project categories:
+Category
+Description
+Example Projects
+Mobile Application
+Android/iOS app built using React Native, Flutter, or native SDKs
+Health tracker, e-commerce app, food delivery, expense manager
+Web Development
+Full-stack web application with front-end & back-end (REST APIs)
+Student portal, job board, blog platform, booking system
+Machine Learning
+ML pipeline or AI-powered application with model validation
+Spam classifier, image classifier, recommendation engine, fraud detection
+2. Project Proposal Requirements
+Every student team must submit a formal project proposal document containing the following sections. The proposal must be approved by the instructor before testing work can begin.
+2.1  Cover
+ Page & Team Information
+Field
+Details Required
+Project Title
+A descriptive name for the software application being tested
+Project Category
+Mobile App / Web Application / Machine Learning
+Team Members
+Full names 
+as per already constructed teams for the SQE course.
+Course & Semester
+Course code, title, and current semester/year
+Instructor Name
+Name of the course instructor/supervisor
+Submission Date
+Date of proposal submission
+2.2  Project
+ Abstract
+Provide a concise paragraph (150–250 words) summarizing:
+The purpose and domain of the application
+The core features to be developed and tested
+The testing approach and tools to be used
+The expected outcome and deliverables
+2.3  Project
+ Description
+Provide a detailed description including:
+Background & Motivation — Why was this application chosen? What problem does it solve?
+Key Features & Modules — List all major features/modules of the application
+Technology Stack — Programming languages, frameworks, databases, APIs
+Architecture Overview — Brief system architecture (client-server, microservices, ML pipeline, etc.)
+Scope of Testing — What parts of the application will be tested and why
+2.4  Tools
+ & Technologies for Testing
+Students must identify and justify at least 
+four
+ advanced testing tools. Selection must align with the project category:
+Project Type
+Recommended Tools
+Purpose
+Mobile Application
+Appium, Detox, 
+XCUITest
+, Espresso, Firebase Test Lab
+UI automation, device testing, performance
+Web Development
+Selenium, Cypress, Playwright, Postman, JMeter, SonarQube
+Functional, API, load, and code quality testing
+Machine Learning
+PyTest
+, Great Expectations, 
+MLflow
+, Evidently AI, 
+Deepchecks
+Model validation, data quality, drift detection
+All Categories
+JIRA, TestRail, GitHub Actions (CI/CD), Allure Reports
+Test management and reporting
+3. Testing Levels & Requirements
+Students must design and execute test cases at all three testing levels. Each level has specific requirements for test coverage, documentation, and tool usage.
+3.1  Unit
+ Testing
+What to Test
+Unit testing focuses on testing individual functions, methods, classes, or components in isolation from the rest of the system.
+Requirements
+Minimum 
+1
+0 unit
+ test cases per team member
+ (individual viva will be taken)
+Test coverage must reach at least 
+8
+0% of the codebase
+Use mocking/stubbing where external dependencies exist
+All tests must be automated and executable via a test runner
+Tools by Category
+Project Category
+Testing Framework
+Coverage Tool
+Mobile (React Native)
+Jest + React Native Testing Library
+Istanbul / NYC
+Mobile (Flutter)
+Flutter Test (
+flutter_test
+)
+Built-in Coverage Report
+Web (JavaScript/TS)
+Jest, Mocha, 
+Vitest
+Istanbul, V8 Coverage
+Web (Python)
+PyTest
+, 
+unittest
+pytest-cov
+Machine Learning
+PyTest
+ + fixtures
+pytest-cov
+, coverage.py
+Unit Test Case Template
+Field
+Description
+Example
+Test ID
+Unique identifier for the test case
+UT-001
+Module Name
+Name of the module/class being tested
+UserAuthService
+Function Name
+Specific function/method under test
+validatePassword
+(
+)
+Test Description
+What behavior is being verified
+Verify password length validation (min 8 chars)
+Preconditions
+State of the system before test runs
+No database connection required (mocked)
+Input / Test Data
+Values passed to the function
+password = '
+abc
+'
+Expected Output
+The expected return value or behavior
+Returns false; throws 
+ValidationError
+Actual Output
+Result obtained during test execution
+To be filled after execution
+Pass/Fail
+Test result after execution
+Pass / Fail
+Remarks
+Notes, defect ID if failed, or observations
+Defect #D-007 raised
+3.2  Integration
+ Testing
+What to Test
+Integration testing verifies that individual modules or components work correctly when combined. This includes API contracts, database interactions, service communication, and data flow between components.
+Requirements
+Minimum 15 integration test cases covering major module interactions
+Test all API endpoints (GET, POST, PUT, DELETE) with valid and invalid inputs
+Verify database read/write operations and data integrity
+Test authentication and authorization 
+flows
+ end-to-end
+For ML projects: test the data pipeline and model inference API
+Tools by Category
+Project Category
+Recommended Integration Testing Tools
+Mobile Application
+Appium (device integration), Detox (E2E on simulator), REST Assured (API layer)
+Web Development
+Postman / Newman (API testing), 
+Supertest
+ (Node.js), 
+Pytest
+ + requests (Python)
+Machine Learning
+Great Expectations (data pipeline), 
+FastAPI
+ 
+TestClient
+, 
+MLflow
+ (model registry)
+Integration Test Case Template
+Field
+Description
+Example
+Test ID
+Unique identifier
+IT-001
+Modules Involved
+Components being integrated
+Auth Module + User Database
+Test Scenario
+The integration scenario being tested
+User login updates 
+last_login
+ timestamp in DB
+API Endpoint
+Endpoint/service being called (if applicable)
+POST /
+api
+/auth/login
+Request Data
+Input payload / request body
+{ "
+email": "a@b.com", "password": "Test@123
+" }
+Expected Response
+HTTP status code + expected response body
+200 OK + JWT token returned
+Database Validation
+Expected state of the database after test
+last_login
+ field updated in users table
+Actual Result
+Observed result during test execution
+To be filled after execution
+Pass/Fail
+Test result
+Pass / Fail
+Defect ID
+Reference to bug tracker if test fails
+BUG-043
+3.3  System
+-Level Testing
+What to Test
+System testing evaluates the complete, integrated system against functional and non-functional requirements. It simulates real user scenarios and validates performance, security, usability, and compatibility.
+Requirements
+Minimum 
+1
+0 system-level test cases covering major user workflows
+Perform functional testing of all end-to-end user scenarios
+Conduct 
+all basic
+ type
+s
+ of non-functional testing (performance, load, security, or usability)
+Use a GUI-based automation tool for at least 10 automated system test cases
+For ML projects: validate model accuracy, bias metrics, and edge case inputs
+System Test Types Required
+Test Type
+Description
+Tools
+Functional Testing
+Verify all features work per requirements
+Selenium, Cypress, Appium
+Performance Testing
+Measure response time, throughput, resource usage
+JMeter, k6, Locust
+Security Testing
+Test for vulnerabilities (SQL injection, XSS, auth bypass)
+OWASP ZAP, Burp Suite (Community)
+Usability Testing
+Evaluate UI/UX and user experience
+Manual + heuristic evaluation
+Compatibility Testing
+Test on multiple browsers/devices/OS versions
+BrowserStack
+, 
+LambdaTest
+ML Model Validation
+Accuracy, F1 score, precision/recall, edge cases
+Deepchecks
+, Evidently AI
+System Test Case Template
+Field
+Description
+Example
+Test ID
+Unique identifier
+ST-001
+Test Scenario
+The end-to-end scenario being tested
+New user completes full registration and first login
+User Story / Req ID
+Linked requirement or user story
+US-004: As a new user, I want to create an account
+Preconditions
+System state before test execution
+No account exists with the test email address
+Test Steps
+Numbered steps to execute the scenario
+1. Navigate to /
+register  2
+. Fill 
+form  3
+. 
+Submit  4
+. Verify 
+email  5
+. Login
+Test Data
+Sample data used in the test
+Name: Test User, Email: test@qa.com, Password: Str0
+ng!Pass
+Expected Result
+What a successful test looks like
+User redirected to dashboard; welcome email received
+Actual Result
+Observed behavior during execution
+To be filled after execution
+Environment
+OS, browser, device, version tested on
+Windows 11, Chrome 125, 1920x1080
+Pass/Fail
+Test result
+Pass / Fail
+Severity (if fail)
+Bug severity level
+Critical / High / Medium / Low
+4
+. Project Deliverables & Submission Requirements
+4
+.1  Deliverables
+ Summary
+#
+Deliverable
+Due Date
+1
+Project Proposal Document
+10
+th
+ April 
+Submit one document for both
+2
+Test Plan Document
+3
+Unit Test Cases + Code Coverage Report
+Last week of semester
+ All combined in one document. 
+4
+Integration Test Cases + API Test Results
+5
+System Test Cases + Automation Scripts
+6
+Performance / Security / ML Validation Report
+7
+Defect Report & Bug Tracker Export
+8
+Project Presentation & Demo
+Last 2 weeks of semester
+4
+.
+2
+  Academic
+ Integrity Policy
+All submitted work must be original. Plagiarism, code copying without attribution, or use of AI-generated test cases submitted as original work will result in zero marks and disciplinary action. 
+7. 
+Important Notice
+Late submissions will incur a 10% penalty per day. 
+Submission
+ must be 
+done
+ at least 
+2
+ hours before the deadline. No extensions will be granted after the submission date.
+— End of Document —
+Software Testing & Quality Assurance 
