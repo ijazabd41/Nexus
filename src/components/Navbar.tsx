@@ -65,7 +65,7 @@ export default function Navbar() {
               ? "text-white/70 group-hover:text-white"
               : "text-gray-500 group-hover:text-gray-700"
           }`}>
-            by ARD
+            by RAS
           </span>
         </Link>
 

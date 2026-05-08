@@ -105,7 +105,7 @@ export default function RegisterPage() {
             </div>
             <div>
               <h1 className="text-xl font-bold text-white">NEXUS</h1>
-              <p className="text-xs text-white/70">by ARD</p>
+              <p className="text-xs text-white/70">by RAS</p>
             </div>
           </div>
         </div>

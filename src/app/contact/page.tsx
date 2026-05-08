@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
 import { submitContactForm } from "@/app/actions/contact";
 
 export default function ContactPage() {
@@ -50,19 +51,21 @@ export default function ContactPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-white flex flex-col">
       <Navbar />
-      <main className="max-w-4xl mx-auto px-8 py-16">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+      <main className="flex-grow max-w-5xl mx-auto px-4 sm:px-6 md:px-8 py-12 sm:py-16 md:py-20">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 sm:gap-12 lg:gap-16">
           {/* Left Side - Contact Info */}
-          <div>
-            <h1 className="text-5xl font-bold bg-gradient-to-r from-[#4A0808] to-[#3A506B] bg-clip-text text-transparent mb-6">
-              Get in Touch
-            </h1>
-            <p className="text-lg text-gray-700 mb-8">
-              Have questions or feedback? We'd love to hear from you. Send us a
-              message and we'll respond as soon as possible.
-            </p>
+          <div className="space-y-8">
+            <div>
+              <h1 className="text-4xl sm:text-5xl font-bold bg-gradient-to-r from-[#4A0808] to-[#3A506B] bg-clip-text text-transparent mb-4 sm:mb-6">
+                Get in Touch
+              </h1>
+              <p className="text-base sm:text-lg text-gray-700 leading-relaxed">
+                Have questions or feedback? We&apos;d love to hear from you. Send us a
+                message and we&apos;ll respond as soon as possible.
+              </p>
+            </div>
 
             <div className="space-y-6">
               <div className="flex items-start gap-4">
@@ -83,9 +86,7 @@ export default function ContactPage() {
                 </div>
                 <div>
                   <h3 className="font-semibold text-lg mb-1">Email</h3>
-                  <p className="text-gray-600">
-                    shafiqueabdurrehman1@gmail.com
-                  </p>
+                  <p className="text-gray-600">ijazabd41@gmail.com</p>
                 </div>
               </div>
 
@@ -148,8 +149,9 @@ export default function ContactPage() {
               </div>
             </div>
           </div>
+
           {/* Right Side - Contact Form */}
-          <div className="card">
+          <div className="card p-6 sm:p-8">
             <h2 className="text-2xl font-bold text-[#1C2143] mb-6">
               Send us a Message
             </h2>
@@ -173,7 +175,7 @@ export default function ContactPage() {
                   Message Sent!
                 </h3>
                 <p className="text-green-700">
-                  Thank you for contacting us. We'll get back to you soon.
+                  Thank you for contacting us. We&apos;ll get back to you soon.
                 </p>
               </div>
             ) : (
@@ -285,13 +287,12 @@ export default function ContactPage() {
                 >
                   {loading ? "Sending..." : "Send Message"}
                 </button>
-              </form> // End of Contact Form
+              </form>
             )}
-          </div>{" "}
-          // End of Right Side - Contact Form
+          </div>
         </div>
-      </main>{" "}
-      // End of Main Content
-    </div> // End of Page Container
+      </main>
+      <Footer />
+    </div>
   );
 }
