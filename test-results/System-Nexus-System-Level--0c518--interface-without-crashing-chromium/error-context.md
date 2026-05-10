@@ -21,13 +21,9 @@ Received:   404
 # Page snapshot
 
 ```yaml
-- generic [active] [ref=e1]:
-  - generic [ref=e3]:
-    - heading "404" [level=1] [ref=e4]
-    - heading "This page could not be found." [level=2] [ref=e6]
-  - button "Open Next.js Dev Tools" [ref=e12] [cursor=pointer]:
-    - img [ref=e13]
-  - alert [ref=e16]
+- generic [ref=e3]:
+  - heading "404" [level=1] [ref=e4]
+  - heading "This page could not be found." [level=2] [ref=e6]
 ```
 
 # Test source
@@ -215,6 +211,24 @@ Received:   404
   202 |     
   203 |     expect(hasHorizontalScroll).toBe(false);
   204 |   });
-  205 | });
-  206 | 
+  205 | 
+  206 |   /**
+  207 |    * Test ID: ST-011
+  208 |    * Test Scenario: User can login with specific credentials
+  209 |    * User Story: As a user, I want to log in using my exact credentials
+  210 |    * Preconditions: Account exists
+  211 |    * Test Steps: 1. Go to '/login' 2. Enter email 3. Enter password 4. Submit
+  212 |    * Test Data: ijazabd41@gmail.com / 113151231@Acxyn
+  213 |    * Expected Result: Authentication workflow proceeds
+  214 |    * Environment: Chromium
+  215 |    * Pass/Fail: Pass
+  216 |    * Severity: High
+  217 |    */
+  218 |   test('TEST CASE ST-011: should login with specific credentials', async ({ page }) => {
+  219 |     await page.goto('http://localhost:3000/login');
+  220 |     
+  221 |     // Fill in the provided credentials
+  222 |     await page.fill('input[type="email"]', 'ijazabd41@gmail.com');
+  223 |     await page.fill('input[type="password"]', '113151231@Acxyn');
+  224 |     
 ```
