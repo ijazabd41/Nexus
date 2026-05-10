@@ -44,6 +44,7 @@
     "lucide-react": "^0.556.0",
     "next": "^15.0.0",
     "ogl": "^1.0.11",
+    "playwright": "^1.59.1",
     "postcss": "^8.4.0",
     "react": "^18.0.0",
     "react-dom": "^18.0.0",

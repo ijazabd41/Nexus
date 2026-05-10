@@ -42,6 +42,21 @@ CREATE TABLE IF NOT EXISTS public.workspaces (
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
 );
 
+-- Trigger to automatically add workspace owner to workspace_members
+CREATE OR REPLACE FUNCTION public.add_workspace_owner_as_member()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO public.workspace_members (workspace_id, user_id, role)
+  VALUES (NEW.id, NEW.owner_id, 'owner');
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DROP TRIGGER IF EXISTS on_workspace_created ON public.workspaces;
+CREATE TRIGGER on_workspace_created
+  AFTER INSERT ON public.workspaces
+  FOR EACH ROW EXECUTE FUNCTION public.add_workspace_owner_as_member();
+
 -- Workspace members table
 CREATE TABLE IF NOT EXISTS public.workspace_members (
   id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
@@ -134,16 +149,21 @@ CREATE POLICY "Users can insert their own profile"
   ON public.profiles FOR INSERT
   WITH CHECK (auth.uid() = id);
 
+-- Function to securely check workspace membership without triggering RLS loops
+CREATE OR REPLACE FUNCTION public.is_workspace_member(ws_id UUID)
+RETURNS BOOLEAN AS $$
+BEGIN
+  RETURN EXISTS (
+    SELECT 1 FROM public.workspace_members
+    WHERE workspace_id = ws_id AND user_id = auth.uid()
+  );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
 -- RLS Policies for workspaces
 CREATE POLICY "Users can view workspaces they are members of"
   ON public.workspaces FOR SELECT
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.workspace_members
-      WHERE workspace_members.workspace_id = workspaces.id
-      AND workspace_members.user_id = auth.uid()
-    )
-  );
+  USING ( public.is_workspace_member(id) );
 
 CREATE POLICY "Users can create workspaces"
   ON public.workspaces FOR INSERT
@@ -154,20 +174,9 @@ CREATE POLICY "Owners can update their workspaces"
   USING (auth.uid() = owner_id);
 
 -- RLS Policies for workspace_members
--- Fix: Check workspaces table first to avoid infinite recursion
 CREATE POLICY "Users can view members of their workspaces"
   ON public.workspace_members FOR SELECT
-  USING (
-    -- User is the owner of the workspace
-    EXISTS (
-      SELECT 1 FROM public.workspaces
-      WHERE workspaces.id = workspace_members.workspace_id
-      AND workspaces.owner_id = auth.uid()
-    )
-    OR
-    -- User is viewing their own membership record
-    workspace_members.user_id = auth.uid()
-  );
+  USING ( public.is_workspace_member(workspace_id) );
 
 CREATE POLICY "Workspace owners can add members"
   ON public.workspace_members FOR INSERT
@@ -179,49 +188,50 @@ CREATE POLICY "Workspace owners can add members"
     )
   );
 
+-- Function to securely check channel access without triggering RLS loops
+CREATE OR REPLACE FUNCTION public.can_access_channel(c_id UUID)
+RETURNS BOOLEAN AS $$
+DECLARE
+  v_workspace_id UUID;
+  v_is_private BOOLEAN;
+BEGIN
+  -- Get channel details
+  SELECT workspace_id, is_private INTO v_workspace_id, v_is_private
+  FROM public.channels
+  WHERE id = c_id;
+  
+  -- If channel doesn't exist, return false
+  IF v_workspace_id IS NULL THEN
+    RETURN FALSE;
+  END IF;
+
+  -- Check if user is in the workspace using the previous security definer function
+  IF NOT public.is_workspace_member(v_workspace_id) THEN
+    RETURN FALSE;
+  END IF;
+
+  -- If public, workspace members can access
+  IF NOT v_is_private THEN
+    RETURN TRUE;
+  END IF;
+
+  -- If private, check channel_members
+  RETURN EXISTS (
+    SELECT 1 FROM public.channel_members
+    WHERE channel_id = c_id AND user_id = auth.uid()
+  );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
 -- RLS Policies for channels
 CREATE POLICY "Users can view channels in their workspaces"
   ON public.channels FOR SELECT
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.workspace_members
-      WHERE workspace_members.workspace_id = channels.workspace_id
-      AND workspace_members.user_id = auth.uid()
-    )
-    AND (
-      channels.is_private = FALSE
-      OR EXISTS (
-        SELECT 1 FROM public.channel_members
-        WHERE channel_members.channel_id = channels.id
-        AND channel_members.user_id = auth.uid()
-      )
-    )
-  );
+  USING ( public.can_access_channel(id) );
 
 -- RLS Policy: Users can view channel members if they can view the channel
 CREATE POLICY "Users can view channel members of accessible channels"
   ON public.channel_members FOR SELECT
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.channels
-      WHERE channels.id = channel_members.channel_id
-      AND (
-        EXISTS (
-          SELECT 1 FROM public.workspace_members
-          WHERE workspace_members.workspace_id = channels.workspace_id
-          AND workspace_members.user_id = auth.uid()
-        )
-        AND (
-          channels.is_private = FALSE
-          OR EXISTS (
-            SELECT 1 FROM public.channel_members cm
-            WHERE cm.channel_id = channels.id
-            AND cm.user_id = auth.uid()
-          )
-        )
-      )
-    )
-  );
+  USING ( public.can_access_channel(channel_id) );
 
 CREATE POLICY "Workspace members can add themselves to public channels"
   ON public.channel_members FOR INSERT
@@ -231,11 +241,7 @@ CREATE POLICY "Workspace members can add themselves to public channels"
       SELECT 1 FROM public.channels
       WHERE channels.id = channel_members.channel_id
       AND channels.is_private = FALSE
-      AND EXISTS (
-        SELECT 1 FROM public.workspace_members
-        WHERE workspace_members.workspace_id = channels.workspace_id
-        AND workspace_members.user_id = auth.uid()
-      )
+      AND public.is_workspace_member(channels.workspace_id)
     )
   );
 
@@ -251,13 +257,7 @@ CREATE POLICY "Channel creators can add members to their channels"
 
 CREATE POLICY "Workspace members can create channels"
   ON public.channels FOR INSERT
-  WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM public.workspace_members
-      WHERE workspace_members.workspace_id = channels.workspace_id
-      AND workspace_members.user_id = auth.uid()
-    )
-  );
+  WITH CHECK ( public.is_workspace_member(workspace_id) );
 
 
 -- RLS Policies for messages

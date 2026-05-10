@@ -31,7 +31,7 @@ Call log:
   - generic [ref=e2]:
     - navigation [ref=e3]:
       - generic [ref=e4]:
-        - link "NEXUSby ARD" [ref=e5] [cursor=pointer]:
+        - link "NEXUSby RAS" [ref=e5] [cursor=pointer]:
           - /url: /
         - generic [ref=e6]:
           - link "Homepage" [ref=e7] [cursor=pointer]:
@@ -149,7 +149,7 @@ Call log:
       - generic [ref=e140]:
         - generic [ref=e141]:
           - generic [ref=e142]:
-            - link "NEXUS by ARD" [ref=e143] [cursor=pointer]:
+            - link "NEXUS by RAS" [ref=e143] [cursor=pointer]:
               - /url: /
             - paragraph [ref=e144]: Work smarter, not harder. The all-in-one collaboration platform for modern teams.
             - link "GitHub" [ref=e146] [cursor=pointer]:
@@ -186,7 +186,7 @@ Call log:
                 - link "Solutions" [ref=e171] [cursor=pointer]:
                   - /url: /solutions
         - generic [ref=e173]:
-          - paragraph [ref=e174]: © 2026 NEXUS by ARD. All rights reserved.
+          - paragraph [ref=e174]: © 2026 NEXUS by RAS. All rights reserved.
           - generic [ref=e175]:
             - link "Privacy Policy" [ref=e176] [cursor=pointer]:
               - /url: /privacy
