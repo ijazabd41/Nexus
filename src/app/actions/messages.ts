@@ -26,6 +26,31 @@ function getSupabaseAdmin() {
   )
 }
 
+/** Group flat reaction rows into the shape used by the chat UI (per message). */
+function buildReactionsByMessageId(
+  rows: { message_id: string; emoji: string; user_id: string }[]
+): Map<string, { emoji: string; count: number; users: string[] }[]> {
+  const byMessage = new Map<string, Record<string, string[]>>()
+  for (const r of rows) {
+    if (!byMessage.has(r.message_id)) byMessage.set(r.message_id, {})
+    const g = byMessage.get(r.message_id)!
+    if (!g[r.emoji]) g[r.emoji] = []
+    g[r.emoji].push(r.user_id)
+  }
+  const out = new Map<string, { emoji: string; count: number; users: string[] }[]>()
+  for (const [mid, emojiMap] of byMessage) {
+    out.set(
+      mid,
+      Object.entries(emojiMap).map(([emoji, users]) => ({
+        emoji,
+        count: users.length,
+        users,
+      }))
+    )
+  }
+  return out
+}
+
 export async function getMessages(accessToken: string, channelId: string, limit: number = 50) {
   const supabase = getSupabaseAdmin()
 
@@ -73,8 +98,32 @@ export async function getMessages(accessToken: string, channelId: string, limit:
   // Create a map of user profiles
   const profileMap = new Map(profiles?.map(p => [p.id, p]) || [])
 
-  // Format messages with profile data
-  const formattedMessages = messages.map(message => {
+  const messageIds = messages.map((m) => m.id)
+
+  const [reactionsResult, attachmentsResult] = await Promise.all([
+    supabase
+      .from('message_reactions')
+      .select('message_id, emoji, user_id')
+      .in('message_id', messageIds),
+    supabase
+      .from('message_attachments')
+      .select('*')
+      .in('message_id', messageIds)
+      .order('created_at', { ascending: true }),
+  ])
+
+  const reactionsByMessage = buildReactionsByMessageId(reactionsResult.data || [])
+
+  const attachmentsByMessage = new Map<string, Record<string, unknown>[]>()
+  for (const att of attachmentsResult.data || []) {
+    const mid = att.message_id as string
+    if (!attachmentsByMessage.has(mid)) attachmentsByMessage.set(mid, [])
+    const { data: urlData } = supabase.storage.from('message-attachments').getPublicUrl(att.storage_path as string)
+    attachmentsByMessage.get(mid)!.push({ ...att, url: urlData.publicUrl })
+  }
+
+  // Format messages with profile data + batched reactions/attachments (one round-trip each, not per message)
+  const formattedMessages = messages.map((message) => {
     const profile = profileMap.get(message.sender_id)
     return {
       id: message.id,
@@ -85,6 +134,8 @@ export async function getMessages(accessToken: string, channelId: string, limit:
       threadId: message.thread_id,
       user: profile?.username || profile?.email?.split('@')[0] || 'Unknown',
       avatar: profile?.avatar_url || (profile?.username?.[0]?.toUpperCase() || profile?.email?.[0]?.toUpperCase() || 'U'),
+      reactions: reactionsByMessage.get(message.id) || [],
+      attachments: attachmentsByMessage.get(message.id) || [],
     }
   })
 
@@ -108,7 +159,6 @@ export async function sendMessage(accessToken: string, channelId: string, conten
     return { error: 'Message content exceeds maximum length (10000 characters)', data: null }
   }
 
-  // Get channel info
   const { data: channel } = await supabase
     .from('channels')
     .select('is_private, workspace_id')
@@ -119,47 +169,34 @@ export async function sendMessage(accessToken: string, channelId: string, conten
     return { error: 'Channel not found', data: null }
   }
 
-  // Verify user is a workspace member
-  const { data: workspaceMember } = await supabase
-    .from('workspace_members')
-    .select('*')
-    .eq('workspace_id', channel.workspace_id)
-    .eq('user_id', user.id)
-    .single()
+  const [{ data: workspaceMember }, { data: channelMember }] = await Promise.all([
+    supabase
+      .from('workspace_members')
+      .select('id')
+      .eq('workspace_id', channel.workspace_id)
+      .eq('user_id', user.id)
+      .maybeSingle(),
+    supabase
+      .from('channel_members')
+      .select('id')
+      .eq('channel_id', channelId)
+      .eq('user_id', user.id)
+      .maybeSingle(),
+  ])
 
   if (!workspaceMember) {
     return { error: 'Not a workspace member', data: null }
   }
 
-  // For private channels, verify user is a channel member
   if (channel.is_private) {
-    const { data: channelMember } = await supabase
-      .from('channel_members')
-      .select('*')
-      .eq('channel_id', channelId)
-      .eq('user_id', user.id)
-      .single()
-
     if (!channelMember) {
       return { error: 'Not a member of this private channel', data: null }
     }
-  } else {
-    // For public channels, auto-add user as member if not already
-    const { data: existingMember } = await supabase
-      .from('channel_members')
-      .select('*')
-      .eq('channel_id', channelId)
-      .eq('user_id', user.id)
-      .single()
-
-    if (!existingMember) {
-      await supabase
-        .from('channel_members')
-        .insert({
-          channel_id: channelId,
-          user_id: user.id,
-        })
-    }
+  } else if (!channelMember) {
+    await supabase.from('channel_members').insert({
+      channel_id: channelId,
+      user_id: user.id,
+    })
   }
 
   // If threadId is provided, verify parent message exists and is in same channel
@@ -213,7 +250,6 @@ export async function sendMessage(accessToken: string, channelId: string, conten
     avatar: profile?.avatar_url || (profile?.username?.[0]?.toUpperCase() || profile?.email?.[0]?.toUpperCase() || 'U'),
   }
 
-  revalidatePath(`/chat/${channelId}`)
   return { data: formattedMessage, error: null }
 }
 

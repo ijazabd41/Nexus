@@ -26,6 +26,27 @@ function getSupabaseAdmin() {
   )
 }
 
+/** Lightweight: only message IDs the user has saved (for chat UI flags). */
+export async function getSavedMessageIds(accessToken: string) {
+  const supabase = getSupabaseAdmin()
+
+  const { data: { user }, error: userError } = await supabase.auth.getUser(accessToken)
+  if (userError || !user) {
+    return { error: 'Not authenticated', data: null }
+  }
+
+  const { data, error } = await supabase
+    .from('saved_items')
+    .select('message_id')
+    .eq('user_id', user.id)
+
+  if (error) {
+    return { error: error.message, data: null }
+  }
+
+  return { data: (data || []).map((r) => r.message_id as string), error: null }
+}
+
 export async function getSavedItems(accessToken: string) {
   const supabase = getSupabaseAdmin()
 

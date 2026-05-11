@@ -8,7 +8,7 @@ import { getDirectMessages, sendDirectMessage } from '@/app/actions/members';
 import { getWorkspaceMembers } from '@/app/actions/workspaces';
 import { addReaction, deleteMessage, editMessage, getMessageReactions, getMessages, removeReaction, sendMessage } from '@/app/actions/messages';
 import { createReminder, deleteReminder, getReminders, processDueReminders } from '@/app/actions/reminders';
-import { getSavedItems, saveMessage, unsaveMessage } from '@/app/actions/saved-items';
+import { getSavedItems, getSavedMessageIds, saveMessage, unsaveMessage } from '@/app/actions/saved-items';
 import { getWorkspace } from '@/app/actions/workspaces';
 import EmojiPicker from '@/components/EmojiPicker';
 import FileUpload from '@/components/FileUpload';
@@ -244,44 +244,38 @@ export default function ChatPage() {
 
   const checkAuthAndLoad = async () => {
     const supabase = createClient();
-    
-    // For OAuth accounts, wait a bit and try multiple times
-    let session = null;
-    let attempts = 0;
-    const maxAttempts = 5;
-    
-    while (!session && attempts < maxAttempts) {
-      const { data: { session: currentSession }, error } = await supabase.auth.getSession();
-      
-      if (error) {
-        console.error('[Auth] Error getting session:', error);
-      }
-      
-      if (currentSession && currentSession.access_token) {
-        session = currentSession;
-        console.log('[Auth] ✅ Session loaded, user:', session.user.id, 'Provider:', session.user.app_metadata?.provider || 'email');
-        break;
-      }
-      
-      attempts++;
-      if (attempts < maxAttempts) {
-        console.log(`[Auth] Waiting for session... (attempt ${attempts}/${maxAttempts})`);
-        await new Promise(resolve => setTimeout(resolve, 500));
-      }
+
+    let {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session?.access_token) {
+      await new Promise((r) => setTimeout(r, 120));
+      ({
+        data: { session },
+      } = await supabase.auth.getSession());
     }
 
-    if (!session) {
-      console.error('[Auth] No session available after', maxAttempts, 'attempts');
+    if (!session?.access_token) {
       router.push('/login');
       return;
     }
 
     setAccessToken(session.access_token);
     setCurrentUserId(session.user.id);
-    await loadWorkspace(session.access_token);
-    await loadChannels(session.access_token);
-    await loadWorkspaceMembers(session.access_token);
-    await loadReminders(session.access_token);
+
+    setLoading(true);
+    const token = session.access_token;
+    const [savedIdsRes] = await Promise.all([
+      getSavedMessageIds(token),
+      loadWorkspace(token),
+      loadWorkspaceMembers(token),
+      loadReminders(token),
+    ]);
+    if (savedIdsRes.data && !savedIdsRes.error) {
+      setSavedMessageIds(new Set(savedIdsRes.data));
+    }
+    await loadChannels(token, { manageLoading: false });
+    setLoading(false);
   };
 
   useEffect(() => {
@@ -296,45 +290,8 @@ export default function ChatPage() {
         subscriptionCleanupRef.current = null;
       }
 
-      // Wait a bit for OAuth sessions to be fully established
-      // This is especially important for OAuth accounts
-      const setupSubscription = async () => {
-        const supabase = createClient();
-        
-        // For OAuth accounts, wait longer and verify session multiple times
-        let sessionReady = false;
-        let attempts = 0;
-        const maxAttempts = 10; // Try for up to 5 seconds
-        
-        while (!sessionReady && attempts < maxAttempts) {
-          const { data: { session }, error } = await supabase.auth.getSession();
-          
-          if (error) {
-            console.error('[Realtime] Error checking session:', error);
-          }
-          
-          if (session && session.access_token) {
-            console.log('[Realtime] ✅ Session ready for subscription setup');
-            console.log('[Realtime] User:', session.user.id, 'Provider:', session.user.app_metadata?.provider || 'email');
-            sessionReady = true;
-            break;
-          } else {
-            attempts++;
-            console.log(`[Realtime] Waiting for session... (attempt ${attempts}/${maxAttempts})`);
-            await new Promise(resolve => setTimeout(resolve, 500));
-          }
-        }
-        
-        if (!sessionReady) {
-          console.warn('[Realtime] ⚠️ Session not ready after waiting, but proceeding with subscription setup');
-        }
-        
-        // Set up realtime subscription and store cleanup function
-        const cleanup = setupRealtimeSubscription(activeChannelId);
-        subscriptionCleanupRef.current = cleanup;
-      };
-
-      setupSubscription();
+      const cleanup = setupRealtimeSubscription(activeChannelId);
+      subscriptionCleanupRef.current = cleanup;
 
       // Fallback: Poll for new messages every 5 seconds ONLY if realtime is not connected
       const startPolling = () => {
@@ -417,8 +374,12 @@ export default function ChatPage() {
     }
   };
 
-  const loadChannels = async (token: string) => {
-    setLoading(true);
+  const loadChannels = async (
+    token: string,
+    opts?: { manageLoading?: boolean }
+  ) => {
+    const manageLoading = opts?.manageLoading !== false;
+    if (manageLoading) setLoading(true);
     setError('');
     const result = await getChannels(token, workspaceId);
 
@@ -437,7 +398,7 @@ export default function ChatPage() {
         setActiveChannelName(`#${firstChannel.name}`);
       }
     }
-    setLoading(false);
+    if (manageLoading) setLoading(false);
   };
 
   const loadWorkspaceMembers = async (token: string) => {
@@ -478,30 +439,19 @@ export default function ChatPage() {
       setError(result.error);
       if (!silent) setMessagesLoading(false);
     } else {
-      // Load saved message IDs for this channel
-      const savedResult = await getSavedItems(accessToken);
-      if (!savedResult.error && savedResult.data) {
-        const savedIds = new Set(savedResult.data.map((item: any) => item.message_id));
-        setSavedMessageIds(savedIds);
-      }
-
-      const formattedMessages = await Promise.all((result.data || []).map(async (msg) => {
-        const reactionsResult = await getMessageReactions(accessToken, msg.id);
-        const attachmentsResult = await getMessageAttachments(accessToken, msg.id);
-        return {
-          id: msg.id,
-          user: msg.user,
-          avatar: msg.avatar,
-          content: msg.content,
-          timestamp: new Date(msg.timestamp).toLocaleTimeString('en-US', {
-            hour: 'numeric',
-            minute: '2-digit'
-          }),
-          senderId: msg.senderId,
-          reactions: reactionsResult.data || [],
-          threadId: msg.threadId,
-          attachments: attachmentsResult.data || [],
-        };
+      const formattedMessages = (result.data || []).map((msg: Record<string, unknown>) => ({
+        id: msg.id as string,
+        user: msg.user as string,
+        avatar: msg.avatar as string,
+        content: msg.content as string,
+        timestamp: new Date(msg.timestamp as string).toLocaleTimeString('en-US', {
+          hour: 'numeric',
+          minute: '2-digit',
+        }),
+        senderId: msg.senderId as string,
+        reactions: (msg.reactions as Message['reactions']) || [],
+        threadId: msg.threadId as string | undefined,
+        attachments: (msg.attachments as Attachment[]) || [],
       }));
       setMessages(formattedMessages);
       if (!silent) setMessagesLoading(false);
@@ -520,82 +470,31 @@ export default function ChatPage() {
     let channel: ReturnType<typeof supabase.channel> | null = null;
     let subscriptionStarted = false;
 
-    // Ensure we have a fresh session for realtime before subscribing
-    // This is critical for OAuth accounts which may need time to establish session
     const initializeSubscription = async () => {
       try {
-        console.log('[Realtime] Initializing subscription for channel:', channelId);
-        
-        // Wait for session to be available (important for OAuth)
-        // Try multiple times with increasing delays for OAuth accounts
-        let session = null;
-        let attempts = 0;
-        const maxAttempts = 5;
-        
-        while (!session && attempts < maxAttempts) {
-          const { data: { session: currentSession }, error: sessionError } = await supabase.auth.getSession();
-          
-          if (sessionError) {
-            console.error(`[Realtime] Session error (attempt ${attempts + 1}):`, sessionError);
-            attempts++;
-            if (attempts < maxAttempts) {
-              await new Promise(resolve => setTimeout(resolve, 500 * attempts)); // Exponential backoff
-            }
-            continue;
-          }
-
-          if (currentSession) {
-            session = currentSession;
-            console.log('[Realtime] ✅ Session confirmed for realtime, user:', session.user.id, 'Provider:', session.user.app_metadata?.provider);
-            break;
-          } else {
-            console.warn(`[Realtime] No session available (attempt ${attempts + 1}/${maxAttempts})`);
-            attempts++;
-            
-            if (attempts < maxAttempts) {
-              // For OAuth accounts, try refreshing the session
-              console.log('[Realtime] Attempting to refresh session...');
-              const { data: { session: refreshedSession }, error: refreshError } = await supabase.auth.refreshSession();
-              
-              if (!refreshError && refreshedSession) {
-                session = refreshedSession;
-                console.log('[Realtime] ✅ Session refreshed for realtime, user:', refreshedSession.user.id);
-                break;
-              } else {
-                console.warn('[Realtime] Refresh failed, waiting before retry...');
-                await new Promise(resolve => setTimeout(resolve, 500 * attempts));
-              }
-            }
-          }
+        let {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!session?.access_token) {
+          const { data: refreshed } = await supabase.auth.refreshSession();
+          session = refreshed.session ?? null;
         }
-
-        if (!session) {
-          console.error('[Realtime] ❌ Failed to get session after', maxAttempts, 'attempts. Cannot subscribe to realtime.');
+        if (!session?.access_token) {
+          console.error('[Realtime] No session for subscription');
           realtimeConnectedRef.current = false;
           return;
         }
-
-        // Verify session has access token
-        if (!session.access_token) {
-          console.error('[Realtime] ❌ Session exists but has no access token');
-          realtimeConnectedRef.current = false;
-          return;
-        }
-
-        // Only start subscription once
         if (!subscriptionStarted) {
           subscriptionStarted = true;
-          console.log('[Realtime] Starting subscription to channel:', channelId);
           await subscribeToChannel();
         }
       } catch (error) {
-        console.error('[Realtime] ❌ Error initializing subscription:', error);
+        console.error('[Realtime] Error initializing subscription:', error);
         realtimeConnectedRef.current = false;
       }
     };
 
-    // Start initialization
-    initializeSubscription();
+    void initializeSubscription();
 
     // Helper function to format a message with profile data
     const formatMessageWithProfile = async (msg: any) => {
@@ -609,43 +508,23 @@ export default function ChatPage() {
 
         const currentAccessToken = session.access_token;
 
-        // Use the same client that has the session
-        const { data: profile, error: profileError } = await supabase
-          .from('profiles')
-          .select('id, username, email, avatar_url')
-          .eq('id', msg.sender_id)
-          .single();
+        const [profileRes, reactionsResult, attachmentsResult] = await Promise.all([
+          supabase
+            .from('profiles')
+            .select('id, username, email, avatar_url')
+            .eq('id', msg.sender_id)
+            .single(),
+          getMessageReactions(currentAccessToken, msg.id),
+          getMessageAttachments(currentAccessToken, msg.id),
+        ]);
 
-        if (profileError) {
-          console.error('[Realtime] Profile fetch error:', profileError);
-          // Don't return null - we can still show the message with fallback values
+        const profile = profileRes.data;
+        if (profileRes.error) {
+          console.error('[Realtime] Profile fetch error:', profileRes.error);
         }
 
-        // Fetch reactions (use fresh token)
-        let reactions: { emoji: string; count: number; users: string[] }[] = [];
-        try {
-          const reactionsResult = await getMessageReactions(currentAccessToken, msg.id);
-          if (!reactionsResult.error) {
-            reactions = reactionsResult.data || [];
-          } else {
-            console.log('[Realtime] Reactions fetch error:', reactionsResult.error);
-          }
-        } catch (reactionError) {
-          console.error('[Realtime] Error fetching reactions:', reactionError);
-        }
-
-        // Fetch attachments (use fresh token)
-        let attachments: Attachment[] = [];
-        try {
-          const attachmentsResult = await getMessageAttachments(currentAccessToken, msg.id);
-          if (!attachmentsResult.error) {
-            attachments = attachmentsResult.data || [];
-          } else {
-            console.log('[Realtime] Attachments fetch error:', attachmentsResult.error);
-          }
-        } catch (attachmentError) {
-          console.error('[Realtime] Error fetching attachments:', attachmentError);
-        }
+        const reactions = !reactionsResult.error ? reactionsResult.data || [] : [];
+        const attachments = !attachmentsResult.error ? attachmentsResult.data || [] : [];
 
         return {
           id: msg.id,
@@ -1053,9 +932,8 @@ export default function ChatPage() {
       setMessageInput('');
       setReplyToMessage(null);
 
-      // Clear draft after sending
       if (activeChannelId && freshAccessToken) {
-        await saveDraft(freshAccessToken, workspaceId, activeChannelId, '');
+        void saveDraft(freshAccessToken, workspaceId, activeChannelId, '');
       }
 
       // Optimistically add the message to UI immediately
