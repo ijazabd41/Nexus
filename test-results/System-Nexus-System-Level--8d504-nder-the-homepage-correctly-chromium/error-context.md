@@ -20,7 +20,7 @@ Timeout: 5000ms
 
 Call log:
   - Expect "toHaveTitle" with timeout 5000ms
-    7 × unexpected value "NEXUS - Work Smarter, Not Harder"
+    8 × unexpected value "NEXUS - Work Smarter, Not Harder"
 
 ```
 

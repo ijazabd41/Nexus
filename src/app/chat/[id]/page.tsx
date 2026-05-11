@@ -344,7 +344,7 @@ export default function ChatPage() {
         pollIntervalRef.current = setInterval(() => {
           if (activeChannelId && accessToken && !realtimeConnectedRef.current) {
             console.log('[Realtime] Polling for new messages (realtime not connected)');
-            loadMessages(activeChannelId);
+            loadMessages(activeChannelId, true);
           }
         }, 5000);
       };
@@ -467,16 +467,16 @@ export default function ChatPage() {
     }
   };
 
-  const loadMessages = async (channelId: string) => {
+  const loadMessages = async (channelId: string, silent = false) => {
     if (!accessToken) return;
 
-    setMessagesLoading(true);
+    if (!silent) setMessagesLoading(true);
     setError('');
     const result = await getMessages(accessToken, channelId);
 
     if (result.error) {
       setError(result.error);
-      setMessagesLoading(false);
+      if (!silent) setMessagesLoading(false);
     } else {
       // Load saved message IDs for this channel
       const savedResult = await getSavedItems(accessToken);
@@ -504,7 +504,7 @@ export default function ChatPage() {
         };
       }));
       setMessages(formattedMessages);
-      setMessagesLoading(false);
+      if (!silent) setMessagesLoading(false);
     }
   };
 

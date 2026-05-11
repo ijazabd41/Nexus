@@ -89,13 +89,23 @@ export async function createWorkspace(accessToken: string, name: string, organiz
     .single()
 
   if (channel) {
-    // Add creator as channel member
-    await supabase
-      .from('channel_members')
-      .insert({
+    // Everyone in the workspace must be in #general for message RLS (not only the owner).
+    const { data: allWsMembers } = await supabase
+      .from('workspace_members')
+      .select('user_id')
+      .eq('workspace_id', workspace.id)
+
+    const rows =
+      allWsMembers?.map((m) => ({
         channel_id: channel.id,
-        user_id: ownerId,
+        user_id: m.user_id,
+      })) ?? []
+
+    if (rows.length > 0) {
+      await supabase.from('channel_members').upsert(rows, {
+        onConflict: 'channel_id,user_id',
       })
+    }
   }
 
   revalidatePath('/homepage')
